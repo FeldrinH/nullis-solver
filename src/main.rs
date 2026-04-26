@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 
-use std::{collections::HashSet, fmt::Display, str::FromStr};
+use std::{collections::HashMap, fmt::Display, str::FromStr};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Tile {
     Empty,
     /// Can be destroyed and has to be destroyed.
@@ -75,7 +75,7 @@ impl FromStr for Tile {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 struct Grid {
     columns: usize,
     rows: usize,
@@ -137,7 +137,9 @@ impl Display for Grid {
                 }
                 write!(f, "{:3}", self.tile(col, row).to_string())?;
             }
-            write!(f, "\n")?;
+            if row != 0 {
+                write!(f, "\n")?;
+            }
         }
         Ok(())
     }
@@ -168,82 +170,88 @@ impl FromStr for Grid {
     }
 }
 
-struct Solver {
-    visited_states: HashSet<Grid>,
-    trace: Vec<Grid>,
-}
+fn solve(initial_grid: Grid) -> Option<Vec<Grid>> {
+    // Map from resulting state to previous state and corresponding removal
+    let mut path = HashMap::<Grid, (Grid, Grid)>::new();
+    // List of states first reached during this iteration
+    let mut states = vec![initial_grid];
 
-fn solve(grid: Grid) -> Option<Vec<Grid>> {
-    let mut solver = Solver {
-        visited_states: HashSet::new(),
-        trace: Vec::new(),
-    };
-
-    if solver.solve(grid) {
-        Some(solver.trace)
-    } else {
-        None
-    }
-}
-
-impl Solver {
-    /// Solve recursively starting from given state.
-    #[must_use]
-    fn solve(&mut self, mut grid: Grid) -> bool {
-        if is_solved(&grid) {
-            return true;
-        }
-        if is_failed(&grid) {
-            return false;
+    loop {
+        if states.is_empty() {
+            return None;
         }
 
-        grid.update_step();
+        let mut new_states = vec![];
 
-        for x in 0..grid.columns {
-            for y in 0..grid.rows {
-                if self.try_valid_removals(&mut grid, x, y, 1) {
-                    return true;
+        for state in &states {
+            if is_solved(&state) {
+                let mut current_state = state.clone();
+                let mut solution = vec![];
+                loop {
+                    let Some((previous_state, removal)) = path.get(&current_state).cloned() else {
+                        break;
+                    };
+                    solution.push(removal);
+                    current_state = previous_state;
+                }
+                solution.reverse();
+                return Some(solution);
+            }
+
+            for x in 0..state.columns {
+                for y in 0..state.rows {
+                    find_valid_removals(
+                        state,
+                        &mut state.clone(),
+                        x,
+                        y,
+                        1,
+                        &mut new_states,
+                        &mut path,
+                    );
                 }
             }
         }
 
-        return false;
+        states = new_states;
+    }
+}
+
+fn find_valid_removals(
+    original_grid: &Grid,
+    grid: &mut Grid,
+    x: usize,
+    y: usize,
+    count: usize,
+    states: &mut Vec<Grid>,
+    path: &mut HashMap<Grid, (Grid, Grid)>,
+) {
+    let original_tile = grid.tile(x, y);
+    if !original_tile.can_destroy() {
+        return;
     }
 
-    /// Try to solve recursively using all valid removals starting from given location.
-    #[must_use]
-    fn try_valid_removals(&mut self, grid: &mut Grid, x: usize, y: usize, count: usize) -> bool {
-        let original_tile = grid.tile(x, y);
-        if !original_tile.can_destroy() {
-            return false;
+    grid.set_tile(x, y, Tile::Empty);
+
+    for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        // Assumption: Grid size is small enough that any underflow will result in values that are well outside the valid range.
+        let nx = x.wrapping_add_signed(dx);
+        let ny = y.wrapping_add_signed(dy);
+        if nx < grid.columns && ny < grid.rows {
+            find_valid_removals(original_grid, grid, nx, ny, count + 1, states, path);
         }
-
-        grid.set_tile(x, y, Tile::Empty);
-
-        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            // Assumption: Grid size is small enough that any underflow will result in values that are well outside the valid range.
-            let nx = x.wrapping_add_signed(dx);
-            let ny = y.wrapping_add_signed(dy);
-            if nx < grid.columns && ny < grid.rows {
-                if self.try_valid_removals(grid, nx, ny, count + 1) {
-                    return true;
-                }
-            }
-        }
-
-        if count >= 2 {
-            // Perform a removal and try to solve recursively from the resulting state.
-            self.trace.push(grid.clone());
-            if self.solve(grid.clone()) {
-                return true;
-            }
-            self.trace.pop();
-        }
-
-        grid.set_tile(x, y, original_tile);
-
-        return false;
     }
+
+    if count >= 2 {
+        let mut new_grid = grid.clone();
+        new_grid.update_step();
+        if !is_failed(&new_grid) && !path.contains_key(&new_grid) {
+            path.insert(new_grid.clone(), (original_grid.clone(), grid.clone()));
+            states.push(new_grid);
+        }
+    }
+
+    grid.set_tile(x, y, original_tile);
 }
 
 /// Check if solving is has failed. Note that in addition to this check, solving can fail by running out of valid moves.
@@ -268,7 +276,8 @@ fn is_solved(grid: &Grid) -> bool {
 
 #[allow(unused_variables)]
 fn main() {
-    let hard1: Grid = "0 1 1 0 1 0
+    let hard1: Grid = "
+0 1 1 0 1 0
 0 0 1 1 0 1
 0 1 1 0 0 0
 1 0 0 1 0 0
@@ -276,7 +285,8 @@ fn main() {
         .parse()
         .unwrap();
 
-    let hard2: Grid = "1 1 1 1 0
+    let hard2: Grid = "
+1 1 1 1 0
 0 S2 0 0 1
 0 1 1 1 0
 0 0 S1 O 0
@@ -284,7 +294,29 @@ fn main() {
         .parse()
         .unwrap();
 
-    let hard15: Grid = "S1 1 0 0 1 0
+    let hard5: Grid = "
+1 1 0 1 1
+1 0 1 0 1
+1 1 0 1 1
+1 0 0 0 1
+1 0 1 0 1
+0 0 0 0 0
+1 1 0 1 1
+1 1 0 1 1"
+        .parse()
+        .unwrap();
+
+    let hard8: Grid = "
+0 1 0 S1 0 1
+1 1 0 1 1 1
+1 0 1 0 1 1
+0 1 0 1 0 0
+0 1 0 O 1 0"
+        .parse()
+        .unwrap();
+
+    let hard15: Grid = "
+S1 1 0 0 1 0
 S1 L2 1 1 1 0
 0 1 0 0 1 1
 1 1 0 1 0 O
@@ -292,11 +324,12 @@ S1 L2 1 1 1 0
         .parse()
         .unwrap();
 
-    let solution = solve(hard15).expect("failed to solve");
+    let solution = solve(hard5).expect("failed to solve");
 
     println!("Solved in {} steps", solution.len());
 
     for step in solution {
-        println!("\n{}", step);
+        println!("--------------------");
+        println!("{}", step);
     }
 }
