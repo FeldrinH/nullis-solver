@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use std::{collections::HashMap, fmt::Display, str::FromStr};
+use std::{collections::HashMap, env, fmt::Display, fs, str::FromStr};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Tile {
@@ -274,59 +274,26 @@ fn is_solved(grid: &Grid) -> bool {
     return true;
 }
 
+fn read_level(path: &str) -> (u32, Grid) {
+    let level_string = fs::read_to_string(path).unwrap();
+    let (optimal_steps_string, grid_string) = level_string.split_once("\n").unwrap();
+    let optimal_steps = optimal_steps_string.parse().unwrap();
+    let grid = grid_string.parse().unwrap();
+    (optimal_steps, grid)
+}
+
 #[allow(unused_variables)]
 fn main() {
-    let hard1: Grid = "
-0 1 1 0 1 0
-0 0 1 1 0 1
-0 1 1 0 0 0
-1 0 0 1 0 0
-0 0 0 S2 0 1"
-        .parse()
-        .unwrap();
+    let args: Vec<_> = env::args().skip(1).collect();
+    if args.len() != 1 {
+        panic!("expected 1 argument, got {}", args.len());
+    }
+    
+    let (optimal_steps, grid) = read_level(&args[0]);
 
-    let hard2: Grid = "
-1 1 1 1 0
-0 S2 0 0 1
-0 1 1 1 0
-0 0 S1 O 0
-1 1 0 S1 1"
-        .parse()
-        .unwrap();
+    let solution = solve(grid).expect("failed to solve");
 
-    let hard5: Grid = "
-1 1 0 1 1
-1 0 1 0 1
-1 1 0 1 1
-1 0 0 0 1
-1 0 1 0 1
-0 0 0 0 0
-1 1 0 1 1
-1 1 0 1 1"
-        .parse()
-        .unwrap();
-
-    let hard8: Grid = "
-0 1 0 S1 0 1
-1 1 0 1 1 1
-1 0 1 0 1 1
-0 1 0 1 0 0
-0 1 0 O 1 0"
-        .parse()
-        .unwrap();
-
-    let hard15: Grid = "
-S1 1 0 0 1 0
-S1 L2 1 1 1 0
-0 1 0 0 1 1
-1 1 0 1 0 O
-0 0 0 0 1 0"
-        .parse()
-        .unwrap();
-
-    let solution = solve(hard5).expect("failed to solve");
-
-    println!("Solved in {} steps", solution.len());
+    println!("Solved in {}/{} steps", solution.len(), optimal_steps);
 
     for step in solution {
         println!("--------------------");

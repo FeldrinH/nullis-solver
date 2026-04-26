@@ -1,0 +1,1 @@
+"C:\Program Files (x86)\Steam\steamapps\common\Nullis\nullis.exe" --script "export_levels.gd" --headless
