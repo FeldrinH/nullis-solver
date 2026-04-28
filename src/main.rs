@@ -1,6 +1,4 @@
-#![allow(dead_code)]
-
-use std::{collections::HashMap, env, fmt::Display, fs, str::FromStr};
+use std::{collections::HashMap, env, fmt::Display, fs, str::FromStr, time::Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Tile {
@@ -291,9 +289,12 @@ fn main() {
 
     let (optimal_steps, grid) = read_level(&args[0]);
 
+    let start = Instant::now();
     let solution = solve(grid).expect("failed to solve");
+    let duration = start.elapsed();
 
     println!("Solved in {}/{} steps", solution.len(), optimal_steps);
+    println!("Time: {:?}", duration);
 
     for step in solution {
         println!("--------------------");
