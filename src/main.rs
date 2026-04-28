@@ -91,12 +91,12 @@ impl Grid {
         }
     }
 
-    fn tile(&self, col: usize, row: usize) -> Tile {
+    fn get(&self, col: usize, row: usize) -> Tile {
         self.tiles[col * self.rows + row]
     }
 
-    fn set_tile(&mut self, col: usize, row: usize, tile: Tile) {
-        self.tiles[col * self.rows + row] = tile
+    fn set(&mut self, col: usize, row: usize, tile: Tile) {
+        self.tiles[col * self.rows + row] = tile;
     }
 
     /// Run updates between steps (apply gravity, increment/decrement counters of tiles)
@@ -135,7 +135,7 @@ impl Display for Grid {
                 if col != 0 {
                     write!(f, " ")?;
                 }
-                write!(f, "{:3}", self.tile(col, row).to_string())?;
+                write!(f, "{:3}", self.get(col, row).to_string())?;
             }
             if row != 0 {
                 write!(f, "\n")?;
@@ -162,7 +162,7 @@ impl FromStr for Grid {
 
         for (row, row_vec) in row_vecs.iter().rev().enumerate() {
             for (column, column_tile) in row_vec.iter().enumerate() {
-                grid.set_tile(column, row, column_tile.parse()?);
+                grid.set(column, row, column_tile.parse()?);
             }
         }
 
@@ -226,12 +226,12 @@ fn find_valid_removals(
     states: &mut Vec<Grid>,
     path: &mut HashMap<Grid, (Grid, Grid)>,
 ) {
-    let original_tile = grid.tile(x, y);
+    let original_tile = grid.get(x, y);
     if !original_tile.can_destroy() {
         return;
     }
 
-    grid.set_tile(x, y, Tile::Empty);
+    grid.set(x, y, Tile::Empty);
 
     for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
         // Assumption: Grid size is small enough that any underflow will result in values that are well outside the valid range.
@@ -251,7 +251,7 @@ fn find_valid_removals(
         }
     }
 
-    grid.set_tile(x, y, original_tile);
+    grid.set(x, y, original_tile);
 }
 
 /// Check if solving is has failed. Note that in addition to this check, solving can fail by running out of valid moves.
@@ -288,7 +288,7 @@ fn main() {
     if args.len() != 1 {
         panic!("expected 1 argument, got {}", args.len());
     }
-    
+
     let (optimal_steps, grid) = read_level(&args[0]);
 
     let solution = solve(grid).expect("failed to solve");
