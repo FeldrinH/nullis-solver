@@ -9,7 +9,7 @@ enum Tile {
     One,
     /// Can be destroyed, but does not have to be destroyed.
     Optional,
-    /// Can be destroyed and has to be destroyed before counter reaches zero.
+    /// Can be destroyed. Does not have to be destroyed, but will make you lose if counter reaches zero.
     SelfDestruct(u8),
     /// Can be destroyed after the counter reaches zero. Has to be destroyed iff counter has reached zero.
     Locked(u8),
@@ -27,8 +27,8 @@ impl Tile {
     #[inline(always)]
     fn must_destroy(self) -> bool {
         match self {
-            Tile::Zero | Tile::SelfDestruct(_) | Tile::Locked(0) => true,
-            Tile::Empty | Tile::One | Tile::Optional | Tile::Locked(_) => false,
+            Tile::Zero | Tile::Locked(0) => true,
+            Tile::Empty | Tile::One | Tile::Optional | Tile::SelfDestruct(_) | Tile::Locked(_) => false,
         }
     }
 }
